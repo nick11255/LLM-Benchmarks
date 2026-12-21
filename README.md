@@ -57,6 +57,8 @@ to see if continuous batching actually beats static batching I ran both on the s
 of 8 has 2 long requests and 6 short ones. I ignored the stop token so both strategies
 generate the exact same number of tokens. That way it's a fair fight.
 
+![Static vs continuous batching](continuousvsstatic.png)
+
 | strategy   | time (s) | useful throughput (tok/s) |
 |------------|----------|---------------------------|
 | static     | 35.20    | 80.0                      |
