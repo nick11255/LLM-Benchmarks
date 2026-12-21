@@ -50,8 +50,40 @@ Throughput and latency across a batch-size sweep:
 | 256        | 1851.9             | 17.70       |
  
 *Qwen2.5-1.5B, fp16, greedy decode, fixed 128 output tokens per request, single Colab T4 (16 GB).*
- 
- ## Running it
+## Continuous vs static batching
+
+to see if continuous batching actually beats static batching I ran both on the same
+32 requests. Every 4th request needs 256 tokens and the rest need 32, so each batch
+of 8 has 2 long requests and 6 short ones. I ignored the stop token so both strategies
+generate the exact same number of tokens. That way it's a fair fight.
+
+| strategy   | time (s) | useful throughput (tok/s) |
+|------------|----------|---------------------------|
+| static     | 35.20    | 80.0                      |
+| continuous | 21.58    | 130.5                     |
+
+Continuous batching was about 1.6x faster. With static batching, the whole batch has to
+wait for the longest request to finish, so the short ones just sit there doing nothing.
+Continuous batching swaps in a new request the second one finishes.
+
+Something interesting: continuous took about half as many steps as static, but it was
+only 1.6x faster, not 2x. That's because of the simplification I mentioned above.
+Every time a new request gets admitted, the whole batch gets re-prefilled instead of
+splicing in just the new request's cache. So the next step is fixing that.
+
+Also, my first try actually tied (12.06s vs 12.17s). Only 1 out of 32 requests happened
+to be long, and it landed in the last batch, so there was nothing for continuous batching
+to fill the empty slots with. Continuous batching only helps when long and short requests
+are mixed together.
+
+Run it with `python bench_continuous.py`.
+
+## Correctness
+
+`test_kv_cache.py` makes sure my KV cache is actually right. It checks that decoding with
+the cache gives the exact same tokens as recomputing everything without a cache.
+
+## Running it
  
 ```bash
 git clone https://github.com/nick11255/LLM-Benchmarks.git
