@@ -70,7 +70,7 @@ def dynamic_batch(prompts, model, tok, max_new_tokens=200):
 from collections import deque
 
 @torch.inference_mode()
-def continuous_batch(prompts, model, tok, max_batch=3, max_new_tokens=200):
+def continuous_batch(prompts, model, tok, max_batch=3, max_new_tokens=200, stop_at_eos=True):
     eos_ids = {tok.eos_token_id}
     im_end = tok.convert_tokens_to_ids("<|im_end|>")
     if isinstance(im_end, int) and im_end >= 0:
@@ -86,7 +86,11 @@ def continuous_batch(prompts, model, tok, max_batch=3, max_new_tokens=200):
         queue.append({"orig": i, "tokens": ids})
 
     outputs = [[] for _ in prompts]
-    remaining = [max_new_tokens for _ in prompts]
+  
+    if isinstance(max_new_tokens, int):
+        remaining = [max_new_tokens for _ in prompts]
+    else:
+        remaining = list(max_new_tokens)
 
     active = []         
     past = attn = next_tok = None
@@ -132,7 +136,7 @@ def continuous_batch(prompts, model, tok, max_batch=3, max_new_tokens=200):
             a["tokens"].append(t)
             outputs[a["orig"]].append(t)
             remaining[a["orig"]] -= 1
-            if (t in eos_ids) or (remaining[a["orig"]] <= 0):
+            if (stop_at_eos and t in eos_ids) or (remaining[a["orig"]] <= 0):
                 print(f"step {step}: seq {a['orig']} finished")
             else:
                 keep.append(row)
